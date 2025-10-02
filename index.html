@@ -3,53 +3,42 @@
 
 <head>
     <meta charset="UTF-8">
-    <title>Virtual Try-On with Face Tracking</title>
+    <title>Virtual Try-On (Face Aligned)</title>
     <style>
         body {
-            margin: 0;
             background: #111;
             color: #fff;
             text-align: center;
-            font-family: Arial, sans-serif;
         }
 
         video,
         canvas {
-            position: absolute;
-            top: 80px;
-            left: 50%;
-            transform: translateX(-50%);
+            margin-top: 20px;
             border: 2px solid #28a745;
             border-radius: 10px;
         }
 
         #startBtn {
             margin-top: 20px;
-            padding: 12px 25px;
+            padding: 10px 20px;
             background: #28a745;
             border: none;
-            border-radius: 8px;
+            border-radius: 6px;
+            color: #fff;
             font-size: 18px;
-            color: white;
             cursor: pointer;
-        }
-
-        #startBtn:hover {
-            background: #218838;
         }
     </style>
 </head>
 
 <body>
-    <h1>👓 Virtual Try-On (Face Aligned)</h1>
-    <button id="startBtn">Start Camera</button>
-
-    <video id="video" width="640" height="480" autoplay muted playsinline></video>
+    <h1>👓 Virtual Try-On (FaceMesh)</h1>
+    <button id="startBtn">Start Camera</button><br>
+    <video id="video" width="640" height="480" autoplay muted playsinline style="display:none;"></video>
     <canvas id="canvas" width="640" height="480"></canvas>
 
-    <!-- Mediapipe FaceMesh -->
+    <!-- Mediapipe -->
     <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js"></script>
 
     <script>
@@ -59,11 +48,15 @@
         const startBtn = document.getElementById("startBtn");
 
         const glasses = new Image();
-        glasses.src = "1.png"; // 👈 Apni transparent PNG ka link daalna
+        glasses.src = "https://i.ibb.co/sb1Y1XJ/sunglasses.png"; // 👈 transparent PNG
 
-        let faceMesh, camera;
+        let faceMesh;
 
-        startBtn.addEventListener("click", () => {
+        async function startCamera() {
+            const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+            video.srcObject = stream;
+            video.style.display = "block";
+
             faceMesh = new FaceMesh({ locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${file}` });
             faceMesh.setOptions({
                 maxNumFaces: 1,
@@ -71,18 +64,15 @@
                 minDetectionConfidence: 0.5,
                 minTrackingConfidence: 0.5
             });
-
             faceMesh.onResults(onResults);
 
-            camera = new Camera(video, {
-                onFrame: async () => {
-                    await faceMesh.send({ image: video });
-                },
-                width: 640,
-                height: 480
-            });
-            camera.start();
-        });
+            // Video loop
+            function videoFrame() {
+                faceMesh.send({ image: video });
+                requestAnimationFrame(videoFrame);
+            }
+            videoFrame();
+        }
 
         function onResults(results) {
             ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -90,15 +80,12 @@
 
             if (results.multiFaceLandmarks && results.multiFaceLandmarks.length > 0) {
                 const landmarks = results.multiFaceLandmarks[0];
-
-                // Left eye (landmark 33), right eye (landmark 263)
                 const leftEye = landmarks[33];
                 const rightEye = landmarks[263];
 
                 const eyeX1 = leftEye.x * canvas.width;
                 const eyeY1 = leftEye.y * canvas.height;
                 const eyeX2 = rightEye.x * canvas.width;
-                const eyeY2 = rightEye.y * canvas.height;
 
                 const glassesWidth = Math.abs(eyeX2 - eyeX1) * 2.5;
                 const glassesHeight = glassesWidth / 2;
@@ -109,6 +96,8 @@
                 ctx.drawImage(glasses, x, y, glassesWidth, glassesHeight);
             }
         }
+
+        startBtn.addEventListener("click", startCamera);
     </script>
 </body>
 
